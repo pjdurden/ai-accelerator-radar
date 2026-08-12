@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Accelerator Radar — YC AI cohort trends & outcomes</title>
+<meta name="description" content="An investment-committee style dashboard on AI companies funded by Y Combinator and peer accelerators: category mix, outcome track record, mortality, crowding and where the alpha is.">
+<style>
+:root{
+  color-scheme: light;
+  --page:#f9f9f7; --surface:#fcfcfb;
+  --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.10);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#4a3aa7;
+  --good:#0ca30c; --warn:#fab219; --serious:#ec835a; --crit:#d03b3b;
+  --neutral:#c3c2b7;
+  --chip:#efeee9;
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --page:#0d0d0d; --surface:#1a1a19;
+  --ink:#ffffff; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9;
+  --good:#0ca30c; --warn:#fab219; --serious:#ec835a; --crit:#d03b3b;
+  --neutral:#55534d;
+  --chip:#242422;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.5;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--s1)}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+header.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;margin-bottom:6px}
+h1{font-size:23px;font-weight:650;margin:0 0 4px;letter-spacing:-0.01em}
+.sub{color:var(--ink2);max-width:640px;margin:0}
+.meta{color:var(--muted);font-size:12px;margin-top:8px}
+button.ghost{background:transparent;border:1px solid var(--border);color:var(--ink2);
+  border-radius:8px;padding:6px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+button.ghost:hover{background:var(--chip)}
+
+/* filter row — one row above everything it scopes */
+.filters{display:flex;gap:18px;flex-wrap:wrap;align-items:center;background:var(--surface);
+  border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:20px 0 26px;
+  position:sticky;top:0;z-index:20}
+.fgroup{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.flabel{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.chip{border:1px solid var(--border);background:transparent;color:var(--ink2);border-radius:999px;
+  padding:4px 11px 4px 8px;font:inherit;font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.chip[aria-pressed="true"]{background:var(--chip);color:var(--ink);border-color:var(--axis)}
+.chip[aria-pressed="false"]{opacity:.45}
+select{font:inherit;font-size:12.5px;padding:5px 8px;border-radius:8px;border:1px solid var(--border);
+  background:var(--surface);color:var(--ink)}
+.fcount{color:var(--muted);font-size:12px;margin-left:auto}
+
+/* hero + tiles */
+.hero{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:14px}
+.heroNum{font-size:54px;font-weight:650;line-height:1;letter-spacing:-0.02em}
+.heroLab{color:var(--ink2);margin-top:8px;max-width:620px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px;margin-bottom:34px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.tile .lab{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.tile .val{font-size:27px;font-weight:650;margin-top:6px;letter-spacing:-0.01em}
+.tile .note{color:var(--ink2);font-size:12px;margin-top:4px}
+
+/* cards */
+section{margin-bottom:34px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+  font-weight:650;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px 14px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.chead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:2px}
+.ctitle{font-size:15px;font-weight:620;letter-spacing:-0.005em}
+.csub{color:var(--ink2);font-size:12.5px;margin:4px 0 14px;max-width:70ch}
+.toggle{border:1px solid var(--border);border-radius:8px;overflow:hidden;display:flex;flex:none}
+.toggle button{background:transparent;border:0;color:var(--muted);font:inherit;font-size:11.5px;
+  padding:4px 10px;cursor:pointer}
+.toggle button[aria-pressed="true"]{background:var(--chip);color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:2px 0 12px}
+.lg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
+.lg .sw{width:11px;height:11px;border-radius:3px;flex:none}
+.plot{position:relative}
+svg{display:block;width:100%;overflow:visible}
+.tv{display:none}
+.card[data-view="table"] .plot{display:none}
+.card[data-view="table"] .tv{display:block}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 9px;border-bottom:1px solid var(--grid)}
+th:first-child,td:first-child{text-align:left;font-variant-numeric:normal}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;
+  position:sticky;top:0;background:var(--surface)}
+tbody tr:hover{background:var(--chip)}
+.tscroll{max-height:440px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+
+/* tooltip */
+.tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--axis);
+  border-radius:9px;padding:9px 11px;font-size:12.5px;box-shadow:0 6px 22px rgba(0,0,0,.14);
+  opacity:0;transition:opacity .09s;z-index:60;max-width:270px}
+.tip b{font-weight:620}
+.tip .row{display:flex;justify-content:space-between;gap:16px;color:var(--ink2)}
+.tip .row span:last-child{font-variant-numeric:tabular-nums;color:var(--ink)}
+.tip .key{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+
+/* takeaways */
+.take{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:4px 20px 6px}
+.take details{border-bottom:1px solid var(--grid)}
+.take details:last-child{border-bottom:0}
+.take summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:14.5px;list-style:none;
+  display:flex;gap:11px;align-items:flex-start}
+.take summary::-webkit-details-marker{display:none}
+.take summary::before{content:"+";color:var(--muted);font-weight:400;font-size:17px;line-height:1.25;flex:none}
+.take details[open] summary::before{content:"−"}
+.take .body{padding:0 0 16px 26px;color:var(--ink2);font-size:13.5px}
+.take .body b{color:var(--ink)}
+.tag{display:inline-block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:650;
+  padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:2px}
+.tag.go{background:rgba(12,163,12,.14);color:var(--good)}
+.tag.no{background:rgba(208,59,59,.14);color:var(--crit)}
+.tag.mid{background:rgba(250,178,25,.18);color:#8a6000}
+:root[data-theme="dark"] .tag.mid{color:var(--warn)}
+
+.foot{color:var(--muted);font-size:12px;line-height:1.7;border-top:1px solid var(--border);padding-top:18px;margin-top:44px}
+.foot code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:11.5px}
+input.search{font:inherit;font-size:13px;padding:7px 11px;border-radius:9px;border:1px solid var(--border);
+  background:var(--page);color:var(--ink);width:260px}
+.pill{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:600}
+.pill.acq{background:rgba(12,163,12,.14);color:var(--good)}
+.pill.gro{background:rgba(42,120,214,.15);color:var(--s1)}
+.pill.ina{background:rgba(208,59,59,.14);color:var(--crit)}
+.pill.act{background:var(--chip);color:var(--ink2)}
+.warnbox{background:var(--chip);border-left:3px solid var(--warn);border-radius:0 8px 8px 0;
+  padding:11px 14px;font-size:12.5px;color:var(--ink2);margin:0 0 14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div>
+    <h1>AI Accelerator Radar</h1>
+    <p class="sub">An investment-committee view of the AI companies coming out of Y Combinator and peer accelerators — where the cohort is going, and what actually happened to the ones already funded.</p>
+    <p class="meta" id="meta"></p>
+  </div>
+  <button class="ghost" id="theme">Dark mode</button>
+</header>
+
+<div class="filters" id="filters">
+  <div class="fgroup">
+    <span class="flabel">Category</span>
+    <span id="catChips" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+  </div>
+  <div class="fgroup">
+    <span class="flabel">From batch</span>
+    <select id="fromBatch"></select>
+  </div>
+  <span class="fcount" id="fcount"></span>
+</div>
+
+<div class="hero">
+  <div class="heroNum" id="heroNum">—</div>
+  <div class="heroLab" id="heroLab"></div>
+</div>
+<div class="tiles" id="tiles"></div>
+
+<section>
+  <h2>1 · How big the AI wave got</h2>
+  <div class="grid2">
+    <div class="card" data-view="chart" id="c-share"></div>
+    <div class="card" data-view="chart" id="c-count"></div>
+  </div>
+  <div class="card" data-view="chart" id="c-mix"></div>
+</section>
+
+<section>
+  <h2>2 · Track record — what happened after the cheque</h2>
+  <div class="warnbox" id="seasonNote"></div>
+  <div class="card" data-view="chart" id="c-outcome"></div>
+  <div class="grid2">
+    <div class="card" data-view="chart" id="c-aivs"></div>
+    <div class="card" data-view="chart" id="c-curve"></div>
+  </div>
+  <div class="card" data-view="chart" id="c-topera"></div>
+</section>
+
+<section>
+  <h2>3 · Where the alpha is — crowding vs outcome</h2>
+  <div class="card" data-view="chart" id="c-quad"></div>
+  <div class="grid2">
+    <div class="card" data-view="chart" id="c-team"></div>
+    <div class="card" data-view="chart" id="c-geo"></div>
+  </div>
+</section>
+
+<section>
+  <h2>4 · The money — what a round is worth right now</h2>
+  <div class="card" id="c-bench"></div>
+  <div class="card" id="c-accel"></div>
+</section>
+
+<section>
+  <h2>5 · Read-outs — what I'd actually do with this</h2>
+  <div class="take" id="takeaways"></div>
+</section>
+
+<section>
+  <h2>6 · Company explorer</h2>
+  <div class="card" id="c-explorer"></div>
+</section>
+
+<div class="foot" id="foot"></div>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script id="payload" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('payload').textContent);
+const CATS = D.cats;
+const SC = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
+const cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const catColor = c => cv(SC[CATS.indexOf(c)] || '--s1');
+const fmt = n => n >= 1000 ? n.toLocaleString('en-US') : String(n);
+const pct = n => n.toFixed(n < 10 ? 1 : 0) + '%';
+const NS = 'http://www.w3.org/2000/svg';
+const el = (t, a = {}) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+
+/* ---------------- state ---------------- */
+const S = { cats: new Set(CATS), from: 0 };
+
+/* ---------------- tooltip ---------------- */
+const tipEl = document.getElementById('tip');
+function showTip(ev, html) {
+  tipEl.innerHTML = html; tipEl.style.opacity = 1;
+  const r = tipEl.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY - 10;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = innerHeight - r.height - 8;
+  tipEl.style.left = x + 'px'; tipEl.style.top = Math.max(8, y) + 'px';
+}
+const hideTip = () => tipEl.style.opacity = 0;
+const trow = (k, v, color) => `<div class="row"><span>${color ? `<i class="key" style="background:${color}"></i>` : ''}${k}</span><span>${v}</span></div>`;
+
+/* ---------------- card scaffold ---------------- */
+function card(id, title, sub, legendItems) {
+  const c = document.getElementById(id);
+  c.innerHTML = `<div class="chead"><div><div class="ctitle">${title}</div></div>
+    <div class="toggle"><button aria-pressed="true">Chart</button><button aria-pressed="false">Table</button></div></div>
+    <div class="csub">${sub}</div>
+    ${legendItems ? `<div class="legend">${legendItems.map(l => `<span class="lg"><i class="sw" style="background:${l.c}"></i>${l.n}</span>`).join('')}</div>` : ''}
+    <div class="plot"></div><div class="tv"></div>`;
+  const [b1, b2] = c.querySelectorAll('.toggle button');
+  b1.onclick = () => { c.dataset.view = 'chart'; b1.setAttribute('aria-pressed', 'true'); b2.setAttribute('aria-pressed', 'false'); };
+  b2.onclick = () => { c.dataset.view = 'table'; b2.setAttribute('aria-pressed', 'true'); b1.setAttribute('aria-pressed', 'false'); };
+  return { plot: c.querySelector('.plot'), tv: c.querySelector('.tv') };
+}
+function table(host, cols, rows) {
+  host.innerHTML = `<div class="tscroll"><table><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------------- axis helpers ---------------- */
+function yTicks(max, n = 4) {
+  const raw = max / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || mag * 10;
+  const out = []; for (let v = 0; v <= max + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+function frame(host, W, H, M) {
+  host.innerHTML = '';
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  host.appendChild(svg);
+  return { svg, iw: W - M.l - M.r, ih: H - M.t - M.b, M };
+}
+function gridY(svg, M, iw, ih, ticks, scale, suffix = '') {
+  ticks.forEach(t => {
+    const y = M.t + ih - scale(t);
+    svg.appendChild(el('line', { x1: M.l, x2: M.l + iw, y1: y, y2: y, stroke: cv('--grid'), 'stroke-width': 1 }));
+    const tx = el('text', { x: M.l - 9, y: y + 4, 'text-anchor': 'end', fill: cv('--muted'), 'font-size': 11 });
+    tx.style.fontVariantNumeric = 'tabular-nums';
+    tx.textContent = fmt(t) + suffix; svg.appendChild(tx);
+  });
+}
+function xLabels(svg, M, ih, items, xOf, every = 1) {
+  items.forEach((it, i) => {
+    if (i % every !== 0 && i !== items.length - 1) return;
+    const t = el('text', { x: xOf(i), y: M.t + ih + 18, 'text-anchor': 'middle', fill: cv('--muted'), 'font-size': 10.5 });
+    t.textContent = it; svg.appendChild(t);
+  });
+}
+
+/* ================= CHART 1 — AI share per batch (single series line) ================= */
+function chartShare() {
+  const d = fBatches();
+  const { plot, tv } = card('c-share', 'AI share of each YC batch',
+    `Share of the batch whose own description is AI-native. Computed the same way for every batch from company text, <em>not</em> from YC's "AI" tag — that tag is missing on ~80% of W26 and Spring 26 companies.`);
+  const W = 560, H = 300, M = { t: 14, r: 46, b: 34, l: 44 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const max = 100, sc = v => v / max * ih, xOf = i => M.l + (d.length < 2 ? iw / 2 : i * iw / (d.length - 1));
+  gridY(svg, M, iw, ih, yTicks(max), sc, '%');
+  xLabels(svg, M, ih, d.map(b => b.label), xOf, Math.max(1, Math.ceil(d.length / 9)));
+  const pts = d.map((b, i) => [xOf(i), M.t + ih - sc(b.shareAny)]);
+  svg.appendChild(el('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' '), fill: 'none', stroke: cv('--s1'), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  const last = d[d.length - 1];
+  if (last) {
+    svg.appendChild(el('circle', { cx: pts.at(-1)[0], cy: pts.at(-1)[1], r: 4.5, fill: cv('--s1'), stroke: cv('--surface'), 'stroke-width': 2 }));
+    const lab = el('text', { x: pts.at(-1)[0] + 9, y: pts.at(-1)[1] + 4, fill: cv('--ink'), 'font-size': 12, 'font-weight': 620 });
+    lab.textContent = pct(last.shareAny); svg.appendChild(lab);
+  }
+  // crosshair hit layer
+  d.forEach((b, i) => {
+    const hw = iw / Math.max(1, d.length);
+    const r = el('rect', { x: xOf(i) - hw / 2, y: M.t, width: hw, height: ih, fill: 'transparent' });
+    r.addEventListener('mousemove', e => showTip(e, `<b>${b.batch}</b>${trow('AI share', pct(b.shareAny), cv('--s1'))}${trow('AI companies', fmt(b.aiAny))}${trow('Batch size', fmt(b.total))}`));
+    r.addEventListener('mouseleave', hideTip); svg.appendChild(r);
+  });
+  table(tv, ['Batch', 'Batch size', 'AI companies', 'AI share'], d.map(b => [b.batch, fmt(b.total), fmt(b.aiAny), pct(b.shareAny)]));
+}
+
+/* ================= CHART 2 — AI companies funded per batch (columns) ================= */
+function chartCount() {
+  const d = fBatches();
+  const { plot, tv } = card('c-count', 'AI companies funded per batch',
+  `Absolute count, not share. Batch sizes roughly tripled over the same period, so the count grows even where the share is flat.`);
+  const W = 560, H = 300, M = { t: 14, r: 14, b: 34, l: 44 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const max = Math.max(...d.map(b => b.aiAny), 10), tk = yTicks(max), top = tk.at(-1);
+  const sc = v => v / top * ih, band = iw / Math.max(1, d.length), bw = Math.min(24, band - 2);
+  gridY(svg, M, iw, ih, tk, sc);
+  xLabels(svg, M, ih, d.map(b => b.label), i => M.l + band * i + band / 2, Math.max(1, Math.ceil(d.length / 9)));
+  d.forEach((b, i) => {
+    const h = sc(b.aiAny), x = M.l + band * i + (band - bw) / 2, y = M.t + ih - h;
+    const p = el('path', { d: roundTop(x, y, bw, h, 4), fill: cv('--s1') });
+    p.addEventListener('mousemove', e => showTip(e, `<b>${b.batch}</b>${trow('AI companies', fmt(b.aiAny), cv('--s1'))}${trow('Batch size', fmt(b.total))}${trow('AI share', pct(b.shareAny))}`));
+    p.addEventListener('mouseleave', hideTip); svg.appendChild(p);
+  });
+  table(tv, ['Batch', 'AI companies', 'Batch size'], d.map(b => [b.batch, fmt(b.aiAny), fmt(b.total)]));
+}
+function roundTop(x, y, w, h, r) {
+  r = Math.min(r, h, w / 2);
+  return `M${x} ${y + h} L${x} ${y + r} Q${x} ${y} ${x + r} ${y} L${x + w - r} ${y} Q${x + w} ${y} ${x + w} ${y + r} L${x + w} ${y + h} Z`;
+}
+
+/* ================= CHART 3 — category mix over time (stacked share columns) ================= */
+function chartMix() {
+  const d = fBatches().filter(b => b.aiAny >= 5);
+  const cats = CATS.filter(c => S.cats.has(c));
+  const { plot, tv } = card('c-mix', 'What kind of AI company, batch by batch',
+    `Each column is 100% of that batch's AI companies. This is the composition question an investment committee actually argues about — the wave is not one thing.`,
+    cats.map(c => ({ n: c, c: catColor(c) })));
+  const W = 1120, H = 340, M = { t: 14, r: 14, b: 34, l: 44 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const sc = v => v / 100 * ih;
+  gridY(svg, M, iw, ih, yTicks(100), sc, '%');
+  const band = iw / Math.max(1, d.length), bw = Math.min(30, band - 3);
+  xLabels(svg, M, ih, d.map(b => b.label), i => M.l + band * i + band / 2, Math.max(1, Math.ceil(d.length / 16)));
+  d.forEach((b, i) => {
+    const tot = cats.reduce((s, c) => s + b.cats[c], 0) || 1;
+    let acc = 0;
+    const x = M.l + band * i + (band - bw) / 2;
+    cats.forEach(c => {
+      const share = 100 * b.cats[c] / tot; if (share <= 0) return;
+      const h = sc(share), y = M.t + ih - sc(acc) - h;
+      const g = el('rect', { x, y: y + 1, width: bw, height: Math.max(0.5, h - 2), fill: catColor(c) });
+      g.addEventListener('mousemove', e => showTip(e, `<b>${b.batch}</b> · ${fmt(tot)} AI cos${trow(c, pct(share) + ' (' + b.cats[c] + ')', catColor(c))}`));
+      g.addEventListener('mouseleave', hideTip);
+      svg.appendChild(g); acc += share;
+    });
+  });
+  table(tv, ['Batch', 'AI cos', ...cats.map(c => c.replace('AI ', '').replace(' & ', '/'))],
+    d.map(b => { const tot = cats.reduce((s, c) => s + b.cats[c], 0) || 1; return [b.batch, fmt(tot), ...cats.map(c => pct(100 * b.cats[c] / tot))]; }));
+}
+
+/* ================= CHART 4 — outcome mix by category (100% stacked hbar) ================= */
+const OUT = [
+  { k: 'Exited', lab: 'Exited (acquired or public)', c: () => cv('--good') },
+  { k: 'Growth', lab: 'Reached growth stage', c: () => cv('--s1') },
+  { k: 'Active', lab: 'Still early-stage', c: () => cv('--neutral') },
+  { k: 'Inactive', lab: 'Dead', c: () => cv('--crit') },
+];
+function collapse(p) { return { Exited: p.Public + p.Acquired, Growth: p.Growth, Active: p.Active, Inactive: p.Inactive }; }
+function chartOutcome() {
+  const rows = D.outcomesByCat.filter(o => S.cats.has(o.cat));
+  const { plot, tv } = card('c-outcome', 'Outcome mix by category',
+    `Every AI company from a batch that has had at least 2½ years to prove itself (Winter 2024 and earlier). "Exited" and "Dead" are the only two settled states — everything else is still a bet.`,
+    OUT.map(o => ({ n: o.lab, c: o.c() })));
+  const W = 1120, H = Math.max(160, rows.length * 46 + 40), M = { t: 8, r: 14, b: 30, l: 210 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const band = ih / Math.max(1, rows.length), bh = Math.min(24, band - 14);
+  [0, 25, 50, 75, 100].forEach(t => {
+    const x = M.l + t / 100 * iw;
+    svg.appendChild(el('line', { x1: x, x2: x, y1: M.t, y2: M.t + ih, stroke: cv('--grid'), 'stroke-width': 1 }));
+    const tx = el('text', { x, y: M.t + ih + 18, 'text-anchor': 'middle', fill: cv('--muted'), 'font-size': 11 });
+    tx.textContent = t + '%'; svg.appendChild(tx);
+  });
+  rows.forEach((o, i) => {
+    const y = M.t + band * i + (band - bh) / 2;
+    const p = collapse(o.pct);
+    const nm = el('text', { x: M.l - 12, y: y + bh / 2 + 4, 'text-anchor': 'end', fill: cv('--ink'), 'font-size': 12.5 });
+    nm.textContent = o.cat; svg.appendChild(nm);
+    const nn = el('text', { x: M.l - 12, y: y + bh / 2 + 18, 'text-anchor': 'end', fill: cv('--muted'), 'font-size': 10.5 });
+    nn.textContent = `n=${o.n}` + (o.n < 30 ? ' · too few to trust' : ''); svg.appendChild(nn);
+    let acc = 0;
+    OUT.forEach(seg => {
+      const v = p[seg.k]; if (v <= 0) return;
+      const x = M.l + acc / 100 * iw, w = v / 100 * iw;
+      const r = el('rect', { x: x + 1, y, width: Math.max(0.5, w - 2), height: bh, fill: seg.c(), opacity: o.n < 30 ? .45 : 1 });
+      r.addEventListener('mousemove', e => showTip(e, `<b>${o.cat}</b> · n=${o.n}` + OUT.map(s => trow(s.lab, pct(p[s.k]), s.c())).join('')));
+      r.addEventListener('mouseleave', hideTip); svg.appendChild(r);
+      // label inside only when it fits
+      if (w > 46) { const t = el('text', { x: x + w / 2, y: y + bh / 2 + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: seg.k === 'Active' ? cv('--ink') : '#fff' }); t.textContent = pct(v); svg.appendChild(t); }
+      acc += v;
+    });
+  });
+  table(tv, ['Category', 'n', ...OUT.map(o => o.lab)], rows.map(o => { const p = collapse(o.pct); return [o.cat, o.n, ...OUT.map(s => pct(p[s.k]))]; }));
+}
+
+/* ================= CHART 5 — AI vs non-AI, age-matched (grouped columns) ================= */
+function chartAIvs() {
+  const a = collapse(D.outcomeAIvsNot.ai.pct), b = collapse(D.outcomeAIvsNot.nonAI.pct);
+  const { plot, tv } = card('c-aivs', 'AI vs everything else, age-matched',
+    `Both groups restricted to ${D.outcomeAIvsNot.window} so neither gets extra years to exit. AI companies die less — and exit less. They sit in the "still early" bucket.`,
+    [{ n: `AI (n=${fmt(D.outcomeAIvsNot.ai.n)})`, c: cv('--s1') }, { n: `Non-AI (n=${fmt(D.outcomeAIvsNot.nonAI.n)})`, c: cv('--s2') }]);
+  const W = 560, H = 300, M = { t: 14, r: 14, b: 46, l: 44 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const max = Math.max(...OUT.map(o => Math.max(a[o.k], b[o.k]))), tk = yTicks(max), top = tk.at(-1);
+  const sc = v => v / top * ih;
+  gridY(svg, M, iw, ih, tk, sc, '%');
+  const band = iw / OUT.length, bw = Math.min(24, (band - 12) / 2);
+  OUT.forEach((o, i) => {
+    const cx = M.l + band * i + band / 2;
+    [[a[o.k], cv('--s1'), 'AI'], [b[o.k], cv('--s2'), 'Non-AI']].forEach(([v, col, nm], j) => {
+      const h = sc(v), x = cx - bw - 1 + j * (bw + 2), y = M.t + ih - h;
+      const p = el('path', { d: roundTop(x, y, bw, h, 4), fill: col });
+      p.addEventListener('mousemove', e => showTip(e, `<b>${o.lab}</b>${trow(nm, pct(v), col)}`));
+      p.addEventListener('mouseleave', hideTip); svg.appendChild(p);
+    });
+    const t = el('text', { x: cx, y: M.t + ih + 18, 'text-anchor': 'middle', fill: cv('--muted'), 'font-size': 11 });
+    t.textContent = o.k === 'Inactive' ? 'Dead' : o.k === 'Active' ? 'Still early' : o.k; svg.appendChild(t);
+  });
+  table(tv, ['Outcome', 'AI', 'Non-AI'], OUT.map(o => [o.lab, pct(a[o.k]), pct(b[o.k])]));
+}
+
+/* ================= CHART 6 — breakout curve by cohort age ================= */
+function chartCurve() {
+  const { plot, tv } = card('c-curve', 'Odds of breaking out, by years since the batch',
+    `Share of a cohort that has reached growth stage, been acquired, or gone public. Read it as: how long you wait before the answer is knowable.`,
+    [{ n: 'AI companies', c: cv('--s1') }, { n: 'Non-AI companies', c: cv('--s2') }]);
+  const W = 560, H = 300, M = { t: 14, r: 54, b: 40, l: 44 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const series = [{ d: D.curveAI, c: cv('--s1'), n: 'AI' }, { d: D.curveNonAI, c: cv('--s2'), n: 'Non-AI' }];
+  const maxX = Math.max(...series.flatMap(s => s.d.map(p => p.years)));
+  const max = Math.max(...series.flatMap(s => s.d.map(p => p.breakout))), tk = yTicks(max), top = tk.at(-1);
+  const sc = v => v / top * ih, xOf = y => M.l + y / maxX * iw;
+  gridY(svg, M, iw, ih, tk, sc, '%');
+  for (let y = 0; y <= maxX; y += 2) {
+    const t = el('text', { x: xOf(y), y: M.t + ih + 18, 'text-anchor': 'middle', fill: cv('--muted'), 'font-size': 11 });
+    t.textContent = y + 'y'; svg.appendChild(t);
+  }
+  series.forEach(s => {
+    const pts = s.d.map(p => [xOf(p.years), M.t + ih - sc(p.breakout)]);
+    svg.appendChild(el('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' '), fill: 'none', stroke: s.c, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    const lp = pts.at(-1), lv = s.d.at(-1);
+    svg.appendChild(el('circle', { cx: lp[0], cy: lp[1], r: 4.5, fill: s.c, stroke: cv('--surface'), 'stroke-width': 2 }));
+    const t = el('text', { x: lp[0] + 8, y: lp[1] + 4, fill: cv('--ink'), 'font-size': 11.5, 'font-weight': 620 });
+    t.textContent = pct(lv.breakout); svg.appendChild(t);
+  });
+  for (let y = 0; y <= maxX; y++) {
+    const hw = iw / (maxX + 1);
+    const r = el('rect', { x: xOf(y) - hw / 2, y: M.t, width: hw, height: ih, fill: 'transparent' });
+    const rowsF = series.map(s => { const p = s.d.find(q => q.years === y); return p ? trow(s.n + ` (n=${p.n})`, pct(p.breakout), s.c) : ''; }).join('');
+    if (rowsF) { r.addEventListener('mousemove', e => showTip(e, `<b>${y} years after the batch</b>${rowsF}`)); r.addEventListener('mouseleave', hideTip); svg.appendChild(r); }
+  }
+  const yrs = [...new Set(series.flatMap(s => s.d.map(p => p.years)))].sort((x, y) => x - y);
+  table(tv, ['Years since batch', 'AI breakout', 'AI n', 'Non-AI breakout', 'Non-AI n'], yrs.map(y => {
+    const a = D.curveAI.find(p => p.years === y), b = D.curveNonAI.find(p => p.years === y);
+    return [y + 'y', a ? pct(a.breakout) : '—', a ? a.n : '—', b ? pct(b.breakout) : '—', b ? b.n : '—'];
+  }));
+}
+
+/* ================= CHART 7 — YC's own "top company" hit rate by era ================= */
+function chartTopEra() {
+  const d = D.topEra;
+  const { plot, tv } = card('c-topera', 'YC\'s own "Top Company" list, by era funded',
+    `YC flags 91 of its ~6,150 companies as top companies. This is the accelerator's <em>own</em> verdict on which bets worked — and the entire 2022–2026 AI wave has produced zero so far. Recent eras are unfairly young, which is exactly the point: nothing is proven yet.`);
+  const W = 1120, H = 260, M = { t: 14, r: 14, b: 46, l: 52 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const max = Math.max(...d.map(x => x.rate), 1), tk = yTicks(max), top = tk.at(-1);
+  const sc = v => v / top * ih;
+  gridY(svg, M, iw, ih, tk, sc, '%');
+  const band = iw / d.length, bw = Math.min(24, band - 40);
+  d.forEach((x, i) => {
+    const cx = M.l + band * i + band / 2, h = sc(x.rate), y = M.t + ih - h;
+    if (h > 0.5) {
+      const p = el('path', { d: roundTop(cx - bw / 2, y, bw, h, 4), fill: cv('--s1') });
+      p.addEventListener('mousemove', e => showTip(e, `<b>${x.era}</b>${trow('Companies funded', fmt(x.funded))}${trow('Became "top company"', fmt(x.top), cv('--s1'))}${trow('Hit rate', x.rate + '%')}`));
+      p.addEventListener('mouseleave', hideTip); svg.appendChild(p);
+    }
+    const v = el('text', { x: cx, y: y - 9, 'text-anchor': 'middle', fill: cv('--ink'), 'font-size': 12.5, 'font-weight': 620 });
+    v.textContent = x.top === 0 ? '0' : x.rate + '%'; svg.appendChild(v);
+    const t = el('text', { x: cx, y: M.t + ih + 18, 'text-anchor': 'middle', fill: cv('--ink2'), 'font-size': 11.5 });
+    t.textContent = x.era; svg.appendChild(t);
+    const t2 = el('text', { x: cx, y: M.t + ih + 33, 'text-anchor': 'middle', fill: cv('--muted'), 'font-size': 10.5 });
+    t2.textContent = `${fmt(x.top)} of ${fmt(x.funded)}`; svg.appendChild(t2);
+  });
+  table(tv, ['Era funded', 'Companies funded', 'Top companies', 'Hit rate', 'of which AI-ish'], d.map(x => [x.era, fmt(x.funded), fmt(x.top), x.rate + '%', fmt(x.aiTop)]));
+}
+
+/* ================= CHART 8 — crowding vs breakout scatter ================= */
+function chartQuad() {
+  const d = D.quadrant.filter(q => S.cats.has(q.cat));
+  const { plot, tv } = card('c-quad', 'Crowding now vs outcome then',
+    `Horizontal: how many companies YC funded in this category since Winter 2025 (7 batches) — i.e. how many people you'd be competing with. Vertical: the breakout rate of the <em>seasoned</em> cohorts in the same category. Bottom-right is the crowded trap; top-left is where a category is under-served relative to how it performs. Hollow points have too few seasoned companies to trust.`);
+  const W = 1120, H = 400, M = { t: 24, r: 40, b: 50, l: 52 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const maxX = Math.max(...d.map(q => q.recentCount)) * 1.12, maxY = Math.max(...d.map(q => q.breakout)) * 1.15;
+  const tkY = yTicks(maxY), topY = tkY.at(-1), scY = v => v / topY * ih;
+  const xOf = v => M.l + v / maxX * iw;
+  gridY(svg, M, iw, ih, tkY, scY, '%');
+  yTicks(maxX).forEach(t => {
+    const x = xOf(t);
+    svg.appendChild(el('line', { x1: x, x2: x, y1: M.t, y2: M.t + ih, stroke: cv('--grid'), 'stroke-width': 1 }));
+    const tx = el('text', { x, y: M.t + ih + 18, 'text-anchor': 'middle', fill: cv('--muted'), 'font-size': 11 });
+    tx.textContent = fmt(t); svg.appendChild(tx);
+  });
+  const ax = el('text', { x: M.l + iw / 2, y: M.t + ih + 40, 'text-anchor': 'middle', fill: cv('--ink2'), 'font-size': 11.5 });
+  ax.textContent = 'Companies funded in this category since Winter 2025  →  more crowded'; svg.appendChild(ax);
+  const ay = el('text', { x: 14, y: M.t + ih / 2, fill: cv('--ink2'), 'font-size': 11.5, transform: `rotate(-90 14 ${M.t + ih / 2})`, 'text-anchor': 'middle' });
+  ay.textContent = 'Breakout rate of seasoned cohorts  →'; svg.appendChild(ay);
+  // Place the points, then declutter labels vertically and connect each with a
+  // leader line — nudging a label without a leader detaches it from its point.
+  const pts = d.map(q => ({ q, x: xOf(q.recentCount), y: M.t + ih - scY(q.breakout), left: q.recentCount > maxX * .6 }));
+  ['left', 'right'].forEach(side => {
+    const g = pts.filter(p => (side === 'left') === p.left).sort((a, b) => a.y - b.y);
+    if (!g.length) return;
+    // every label on a side shares one x, past the outermost point — otherwise a
+    // neighbouring dot lands on top of someone else's text
+    const lx = side === 'left' ? Math.min(...g.map(p => p.x)) - 15 : Math.max(...g.map(p => p.x)) + 15;
+    g.forEach((p, i) => { p.lx = lx; p.ly = i === 0 ? p.y : Math.max(p.y, g[i - 1].ly + 18); });
+    const over = g.at(-1).ly - (M.t + ih);   // slide the run back up if it overflows
+    if (over > 0) g.forEach(p => p.ly -= over);
+  });
+  pts.forEach(p => {
+    const { q, x, y, ly, lx } = p, weak = q.seasonedN < 30, dir = p.left ? -1 : 1;
+    if (Math.abs(lx - x) > 12) svg.appendChild(el('line', { x1: x + dir * 9, y1: y, x2: lx - dir * 4, y2: ly, stroke: cv('--axis'), 'stroke-width': 1 }));
+    const c = el('circle', { cx: x, cy: y, r: 7, fill: weak ? 'none' : cv('--s1'), stroke: weak ? cv('--s1') : cv('--surface'), 'stroke-width': 2 });
+    c.addEventListener('mousemove', e => showTip(e, `<b>${q.cat}</b>${trow('Funded since W25', fmt(q.recentCount), cv('--s1'))}${trow('Share of recent AI cos', pct(q.recentShare))}${trow('Breakout rate (seasoned)', pct(q.breakout))}${trow('Mortality (seasoned)', pct(q.mortality))}${trow('Seasoned sample', 'n=' + q.seasonedN)}${trow('Median team size', q.medTeam)}`));
+    c.addEventListener('mouseleave', hideTip); svg.appendChild(c);
+    const t = el('text', { x: lx, y: ly + 4, 'text-anchor': p.left ? 'end' : 'start', fill: cv('--ink'), 'font-size': 12 });
+    t.textContent = q.cat; svg.appendChild(t);
+  });
+  table(tv, ['Category', 'Funded since W25', 'Share of recent AI', 'Seasoned n', 'Breakout rate', 'Mortality', 'Median team'],
+    d.map(q => [q.cat, fmt(q.recentCount), pct(q.recentShare), q.seasonedN, pct(q.breakout), pct(q.mortality), q.medTeam]));
+}
+
+/* ================= CHART 9 — team size (traction proxy) ================= */
+function chartTeam() {
+  const d = D.teamByCat.filter(t => S.cats.has(t.cat)).sort((a, b) => b.p90 - a.p90);
+  const { plot, tv } = card('c-team', 'Headcount reached, seasoned cohorts',
+    `Team size is the only traction number in the public dataset. The 90th percentile is the interesting one — it's the shape of the winners in each category.`,
+    [{ n: 'Median', c: cv('--neutral') }, { n: '90th percentile', c: cv('--s1') }]);
+  const W = 560, H = Math.max(200, d.length * 38 + 46), M = { t: 8, r: 44, b: 30, l: 168 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const max = Math.max(...d.map(t => t.p90), 5), tk = yTicks(max), top = tk.at(-1);
+  tk.forEach(t => {
+    const x = M.l + t / top * iw;
+    svg.appendChild(el('line', { x1: x, x2: x, y1: M.t, y2: M.t + ih, stroke: cv('--grid'), 'stroke-width': 1 }));
+    const tx = el('text', { x, y: M.t + ih + 18, 'text-anchor': 'middle', fill: cv('--muted'), 'font-size': 11 });
+    tx.textContent = fmt(t); svg.appendChild(tx);
+  });
+  const band = ih / Math.max(1, d.length);
+  d.forEach((t, i) => {
+    const yc = M.t + band * i + band / 2;
+    const nm = el('text', { x: M.l - 12, y: yc + 4, 'text-anchor': 'end', fill: cv('--ink'), 'font-size': 12 });
+    nm.textContent = t.cat; svg.appendChild(nm);
+    const w90 = t.p90 / top * iw, h = 11;
+    const r90 = el('path', { d: roundEnd(M.l, yc - h / 2, w90, h, 4), fill: cv('--s1') });
+    r90.addEventListener('mousemove', e => showTip(e, `<b>${t.cat}</b> · n=${t.n}${trow('Median team', t.p50, cv('--neutral'))}${trow('75th pct', t.p75)}${trow('90th pct', t.p90, cv('--s1'))}${trow('Teams ≥50 people', t.big)}`));
+    r90.addEventListener('mouseleave', hideTip); svg.appendChild(r90);
+    const w50 = t.p50 / top * iw;
+    svg.appendChild(el('path', { d: roundEnd(M.l, yc - h / 2, Math.max(2, w50), h, 4), fill: cv('--neutral') }));
+    const v = el('text', { x: M.l + w90 + 8, y: yc + 4, fill: cv('--ink2'), 'font-size': 11 });
+    v.style.fontVariantNumeric = 'tabular-nums'; v.textContent = t.p90; svg.appendChild(v);
+  });
+  table(tv, ['Category', 'n', 'Median', '75th pct', '90th pct', 'Teams ≥50'], d.map(t => [t.cat, t.n, t.p50, t.p75, t.p90, t.big]));
+}
+function roundEnd(x, y, w, h, r) {
+  r = Math.min(r, w, h / 2);
+  return `M${x} ${y} L${x + w - r} ${y} Q${x + w} ${y} ${x + w} ${y + r} L${x + w} ${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} L${x} ${y + h} Z`;
+}
+
+/* ================= CHART 10 — geography ================= */
+function chartGeo() {
+  const d = Object.entries(D.geo).sort((a, b) => b[1] - a[1]);
+  const tot = d.reduce((s, x) => s + x[1], 0);
+  const { plot, tv } = card('c-geo', 'Where the recent AI cohort sits',
+    `Head office of every AI company from the seven batches since Winter 2025. If you are not in San Francisco this is the number that matters most to you.`);
+  const W = 560, H = Math.max(200, d.length * 38 + 46), M = { t: 8, r: 54, b: 30, l: 168 };
+  const { svg, iw, ih } = frame(plot, W, H, M);
+  const max = d[0][1], tk = yTicks(max), top = tk.at(-1);
+  tk.forEach(t => {
+    const x = M.l + t / top * iw;
+    svg.appendChild(el('line', { x1: x, x2: x, y1: M.t, y2: M.t + ih, stroke: cv('--grid'), 'stroke-width': 1 }));
+    const tx = el('text', { x, y: M.t + ih + 18, 'text-anchor': 'middle', fill: cv('--muted'), 'font-size': 11 });
+    tx.textContent = fmt(t); svg.appendChild(tx);
+  });
+  const band = ih / d.length;
+  d.forEach(([k, v], i) => {
+    const yc = M.t + band * i + band / 2, h = 13, w = v / top * iw;
+    const nm = el('text', { x: M.l - 12, y: yc + 4, 'text-anchor': 'end', fill: cv('--ink'), 'font-size': 12 });
+    nm.textContent = k; svg.appendChild(nm);
+    const r = el('path', { d: roundEnd(M.l, yc - h / 2, Math.max(2, w), h, 4), fill: cv('--s1') });
+    r.addEventListener('mousemove', e => showTip(e, `<b>${k}</b>${trow('AI companies', fmt(v), cv('--s1'))}${trow('Share', pct(100 * v / tot))}`));
+    r.addEventListener('mouseleave', hideTip); svg.appendChild(r);
+    const t = el('text', { x: M.l + w + 8, y: yc + 4, fill: cv('--ink2'), 'font-size': 11 });
+    t.style.fontVariantNumeric = 'tabular-nums'; t.textContent = pct(100 * v / tot); svg.appendChild(t);
+  });
+  table(tv, ['Location', 'AI companies', 'Share'], d.map(([k, v]) => [k, fmt(v), pct(100 * v / tot)]));
+}
+
+/* ================= curated panels ================= */
+const BENCH = [
+  ['Pre-seed / accelerator SAFE', '$0.5M', 'YC standard deal — $125K for 7% post-money + $375K uncapped MFN SAFE', 'ycombinator.com'],
+  ['Seed round (all sectors)', '$3.1–4.0M', 'Median seed post-money valuation ~$24M, an all-time high; median dilution ~19.5%', 'carta.com'],
+  ['Seed round (AI)', '~$4.6M', 'AI carries roughly a 1.3× premium on round size and ~42% on seed valuation', 'carta.com'],
+  ['Series A', '$13–15M', 'Median post-money ~$75–85M; AI commands ~70% premium; top 5% exceed $500M post', 'carta.com'],
+  ['Series B', '~$44M', 'Middle half of rounds land between $30M and $65M', 'topstartups.io'],
+];
+const ACCEL = [
+  ['Y Combinator', '$500K', '7% + uncapped MFN', '~150–200 × 4 batches/yr', 'Everything; AI-native is now ~3 in 4 of a batch', 'ycombinator.com'],
+  ['a16z Speedrun', 'Up to $1M', '10% for the first $500K', '50–70 × 2 cohorts/yr', 'Horizontal now, games/AI roots; adds >$5M in credits', 'speedrun.a16z.com'],
+  ['South Park Commons', '$400K + $600K', '7%', 'Rolling fellowship', 'Pre-idea technical founders; ~$1M AI credits', 'southparkcommons.com'],
+  ['Entrepreneur First', 'Talent stipend, then invests', 'None until a company forms', 'Cohorts, SF + London', 'Pre-team: you show up without a co-founder or an idea', 'joinef.com'],
+  ['Techstars', '$20K + $100K note', '6%', '~10–12 per program, many cities', 'Long-published terms; broadest geographic reach', 'techstars.com'],
+];
+function panelBench() {
+  const c = document.getElementById('c-bench');
+  c.innerHTML = `<div class="ctitle">What a round is actually worth in 2026</div>
+    <div class="csub">Hand-curated market benchmarks, not computed from the YC dataset. Each row is sourced; treat as of August 2026.</div>
+    <div class="tscroll"><table><thead><tr><th>Stage</th><th>Typical raise</th><th style="text-align:left">Detail</th><th>Source</th></tr></thead>
+    <tbody>${BENCH.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td style="text-align:left;font-variant-numeric:normal">${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function panelAccel() {
+  const c = document.getElementById('c-accel');
+  c.innerHTML = `<div class="ctitle">The accelerators worth applying to</div>
+    <div class="csub">Terms as publicly stated by each programme, verified August 2026. Only YC publishes a company list complete enough to compute outcomes from, which is why the rest of this dashboard is YC-only.</div>
+    <div class="tscroll"><table><thead><tr><th>Programme</th><th>Cheque</th><th>Equity</th><th>Cohort</th><th style="text-align:left">What it is</th></tr></thead>
+    <tbody>${ACCEL.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td style="text-align:left;font-variant-numeric:normal">${r[4]}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ================= explorer ================= */
+function panelExplorer() {
+  const c = document.getElementById('c-explorer');
+  c.innerHTML = `<div class="chead"><div><div class="ctitle">Every AI company YC has funded</div>
+    <div class="csub">Search it before you build. If forty companies in the last four batches already describe your idea, that is the single most useful thing this page can tell you.</div></div>
+    <input class="search" id="q" placeholder="Search name or description…"></div>
+    <div id="exhost"></div>`;
+  const render = () => {
+    const q = (document.getElementById('q').value || '').toLowerCase();
+    let l = D.aiCompanies.filter(x => S.cats.has(x.c) && x.o >= S.from);
+    if (q) l = l.filter(x => x.n.toLowerCase().includes(q) || (x.d || '').toLowerCase().includes(q));
+    const shown = l.slice(0, 400);
+    const pillOf = x => x.s === 'Acquired' || x.s === 'Public' ? `<span class="pill acq">${x.s}</span>`
+      : x.s === 'Inactive' ? `<span class="pill ina">Dead</span>`
+        : x.g === 'Growth' ? `<span class="pill gro">Growth</span>` : `<span class="pill act">Early</span>`;
+    document.getElementById('exhost').innerHTML =
+      `<div style="color:var(--muted);font-size:12px;margin:0 0 8px">${fmt(l.length)} companies match${l.length > 400 ? ' · showing first 400' : ''}</div>
+      <div class="tscroll"><table><thead><tr><th>Company</th><th>Batch</th><th style="text-align:left">Category</th><th style="text-align:left">What they do</th><th>Team</th><th style="text-align:left">Status</th></tr></thead>
+      <tbody>${shown.map(x => `<tr><td><a href="${x.u}" target="_blank" rel="noopener">${x.n}</a></td><td>${x.b}</td>
+        <td style="text-align:left;font-variant-numeric:normal"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${catColor(x.c)};margin-right:6px"></i>${(x.c || '').replace('AI ', '').replace(' & ', '/')}</td>
+        <td style="text-align:left;font-variant-numeric:normal;color:var(--ink2)">${(x.d || '').replace(/</g, '&lt;')}</td><td>${x.t || '—'}</td>
+        <td style="text-align:left">${pillOf(x)}</td></tr>`).join('')}</tbody></table></div>`;
+  };
+  document.getElementById('q').oninput = render;
+  c._render = render; render();
+}
+
+/* ================= takeaways ================= */
+function panelTakeaways() {
+  const q = Object.fromEntries(D.quadrant.map(x => [x.cat, x]));
+  const b2b = q['B2B AI Applications'], infra = q['AI Infra & Inference'], rob = q['Embodied AI & Robotics'],
+    front = q['Frontier & Foundation Models'], cons = q['Consumer AI'], dev = q['AI Dev Tools & Agents'];
+  const recentTot = D.totals.recentAI;
+  const latest = D.byBatch.at(-1);
+  const T = [
+    ['no', 'Nothing from the AI wave has been proven yet — plan for that, not around it',
+      `YC flags <b>91</b> of its ${fmt(D.totals.all)} companies as "top companies". <b>Zero</b> of them come from the ${fmt(D.topEra.at(-1).funded)} companies funded in 2022–2026. The most recent AI-ish name on that list is Scale AI from <b>Summer 2016</b>. Every "AI is minting winners at YC" claim you read is about markups, not outcomes. If you are choosing a category based on who has already won, there is no data yet — you are choosing on priors, so choose on the thing you can actually judge: whether <i>you</i> can build it.`],
+    ['mid', 'AI startups don\'t die — they linger. That is a worse problem than dying',
+      `Age-matched over ${D.outcomeAIvsNot.window}, AI companies are dead ${pct(D.outcomeAIvsNot.ai.pct.Inactive)} of the time versus ${pct(D.outcomeAIvsNot.nonAI.pct.Inactive)} for non-AI. Sounds great — except they also exit less (${pct(D.outcomeAIvsNot.ai.pct.Acquired + D.outcomeAIvsNot.ai.pct.Public)} vs ${pct(D.outcomeAIvsNot.nonAI.pct.Acquired + D.outcomeAIvsNot.nonAI.pct.Public)}) and <b>${pct(D.outcomeAIvsNot.ai.pct.Active)}</b> are still sitting in early stage. Cheap capital is keeping a lot of undead companies alive. For a founder with a hard 3–4 month attention budget, the realistic failure mode is not a crash — it is being alive, funded, and stuck for four years.`],
+    ['no', 'B2B AI applications are where everyone went. Do not go there by default',
+      `<b>${fmt(b2b.recentCount)}</b> of the ${fmt(recentTot)} AI companies in the seven batches since Winter 2025 — ${pct(b2b.recentShare)} of the entire AI cohort — are B2B AI applications. Its breakout rate on seasoned cohorts is ${pct(b2b.breakout)}, which is <i>average</i>. Maximum crowding for average odds is the worst square on the board. If you build here, the wedge has to be distribution or a data asset, never the model.`],
+    ['go', 'Infra and inference is the best-shaped bet for your specific skill set',
+      `${fmt(infra.recentCount)} companies in the seven batches since Winter 2025 (${pct(infra.recentShare)} of the AI cohort) against a ${pct(infra.breakout)} breakout rate — roughly a quarter of B2B's crowding for a better outcome rate. Median team size is ${infra.medTeam}, the second smallest of any category, which means these get built by very small teams. That is the one category on this page where a backend engineer who already ships inference-layer work has a real, non-transferable edge over a generalist founder.`],
+    ['go', 'Robotics is the highest breakout rate on the board — and the reason is instructive',
+      `Embodied AI posts the top breakout rate at <b>${pct(rob.breakout)}</b> with the lowest mortality (${pct(rob.mortality)}), on only ${fmt(rob.recentCount)} recent companies. Median team ${rob.medTeam}, the largest here. The read is not "do robotics" — it is that hardware's capital intensity filters out tourists, so the surviving cohort is stronger. Ask what non-obvious barrier your idea has that plays the same role.`],
+    ['no', 'Do not apply as a frontier model company',
+      `${fmt(front.recentCount)} recent companies describe themselves as building foundation or frontier models, and the seasoned cohort is ${front.seasonedN} companies with a ${pct(front.breakout)} breakout rate — a sample too small to be evidence of anything except that YC is not the vehicle for this. Frontier labs get funded at a different table, at a different cheque size, by different people.`],
+    ['mid', 'Consumer AI is a mortality trap unless distribution is the actual product',
+      `${fmt(cons.recentCount)} recent companies, ${pct(cons.mortality)} mortality on seasoned cohorts — the joint-highest with dev tools (${pct(dev.mortality)}) — and a median team of ${cons.medTeam}. Consumer AI dies of distribution, not of technology. Given you already run an audience of ~22K on Instagram and ~8K on YouTube, this is the one category where your unfair advantage is <i>not</i> engineering. If you go consumer, the audience is the moat and the model is a commodity — build in that order.`],
+    ['mid', 'If you apply to YC, apply from San Francisco or expect to move',
+      `${pct(100 * D.geo['San Francisco'] / Object.values(D.geo).reduce((a, b) => a + b, 0))} of the recent AI cohort is headquartered in San Francisco. YC's recent batches are more Bay-concentrated than historical ones, and a16z Speedrun is explicitly SF-only for the whole programme. This collides directly with a Cayman tax residency — the honest framing is that accelerator equity and a 0% tax base are close to mutually exclusive for the programme window, and that is a real number to price, not a detail to discover in week one.`],
+    ['go', 'The realistic timeline is 5+ years, so pick something you would do anyway',
+      `The breakout curve says ${pct(D.curveAI.find(x => x.years === 3)?.breakout || 0)} of an AI cohort has broken out by year 3, and it takes until year ${D.curveAI.find(x => x.breakout >= 40)?.years || 7} to cross 40%. Against a documented 3–4 month motivation cycle, that gap is <i>the</i> binding constraint on this entire plan — bigger than category choice, bigger than the idea. Anything you pick has to survive twelve consecutive motivation cycles. That argues for building where your day job compounds the work rather than competes with it.`],
+  ];
+  document.getElementById('takeaways').innerHTML = T.map(([tag, h, body], i) =>
+    `<details${i < 3 ? ' open' : ''}><summary>${h}<span class="tag ${tag}">${tag === 'go' ? 'lean in' : tag === 'no' ? 'avoid' : 'careful'}</span></summary><div class="body">${body}</div></details>`).join('');
+}
+
+/* ================= header / tiles ================= */
+function header() {
+  const latest = D.byBatch.at(-1);
+  const seasoned = D.outcomesByCat.reduce((s, o) => s + o.n, 0);
+  const exited = D.outcomesByCat.reduce((s, o) => s + o.counts.Acquired + o.counts.Public, 0);
+  const dead = D.outcomesByCat.reduce((s, o) => s + o.counts.Inactive, 0);
+  document.getElementById('meta').innerHTML =
+    `Computed from all ${fmt(D.totals.all)} companies Y Combinator has funded · source <a href="${D.source.url}" target="_blank" rel="noopener">yc-oss/api</a>, snapshot ${D.source.lastUpdated} · page built ${D.generated}`;
+  document.getElementById('heroNum').textContent = pct(latest.shareAny);
+  document.getElementById('heroLab').innerHTML =
+    `of YC's <b>${latest.batch}</b> batch describes itself as an AI company — ${fmt(latest.aiAny)} of ${fmt(latest.total)}. Five years ago it was ${pct(D.byBatch.find(b => b.batch === 'Summer 2021')?.shareAny || 0)}. The interesting question stopped being <i>whether</i> to build in AI and became <i>which</i> of the seven categories below, so the rest of this page is about telling them apart.`;
+  const tiles = [
+    { lab: 'AI companies funded', val: fmt(D.totals.aiAny), note: `across every batch since 2005` },
+    { lab: 'Funded since Winter 2025', val: fmt(D.totals.recentAI), note: `${pct(100 * D.totals.recentAI / D.totals.recentAll)} of everything YC funded` },
+    { lab: 'Seasoned enough to judge', val: fmt(seasoned), note: 'W24 and earlier — 2½ years or more' },
+    { lab: 'Of those, exited', val: pct(100 * exited / seasoned), note: `${fmt(exited)} acquired or public` },
+    { lab: 'Of those, dead', val: pct(100 * dead / seasoned), note: `${fmt(dead)} shut down` },
+    { lab: 'AI "top companies" since 2022', val: '0', note: `of ${fmt(D.topEra.at(-1).funded)} funded — none proven yet` },
+  ];
+  document.getElementById('tiles').innerHTML = tiles.map(t =>
+    `<div class="tile"><div class="lab">${t.lab}</div><div class="val">${t.val}</div><div class="note">${t.note}</div></div>`).join('');
+  document.getElementById('seasonNote').innerHTML =
+    `<b>Reading rule for this section.</b> Everything here is restricted to batches from Winter 2024 and earlier, so every company has had at least 2½ years to sink or swim. Applying this to the 2025–26 batches would show near-zero of everything and mean nothing. Categories with fewer than 30 seasoned companies are drawn faded — the sample is too small to act on.`;
+  document.getElementById('foot').innerHTML =
+    `<b>Method.</b> Every chart except the two curated tables in section 4 is computed from the full ${fmt(D.totals.all)}-company YC dataset published by <a href="${D.source.url}" target="_blank" rel="noopener">yc-oss/api</a> (snapshot ${D.source.lastUpdated}).
+    <br><b>What counts as an AI company.</b> A company is counted as AI-native if its own one-liner or description matches an AI vocabulary (AI, LLM, GPT, machine learning, generative, agentic, neural, foundation model, copilot), or it carries one of YC's AI tags. This is deliberately <i>not</i> tag-only: YC's own tags are missing on roughly 80% of the Winter 2026 and Spring 2026 companies, which would have produced a fake collapse in the trend line. Text matching over-counts companies that merely mention AI in passing — the number is a ceiling, and the ceiling is the honest thing to plot when every company now claims AI.
+    <br><b>Categories</b> are assigned by a priority-ordered rule over tags, industry and description text, first match wins. Boundary cases exist — an inference-serving company for hospitals could sit in two buckets. Use the explorer to check any category you plan to act on.
+    <br><b>"Breakout"</b> means a company has reached YC's <code>Growth</code> stage, been acquired, or gone public. It is a coarse proxy for traction — the public dataset carries no revenue, no funding and no valuation. Team size is the only traction number available.
+    <br><b>What this dashboard cannot tell you.</b> Round sizes and valuations per company, revenue, and anything about the ~40% of YC AI companies that are quietly flat. Section 4's benchmarks are market-level medians from Carta and public reporting, hand-curated, not per-company data.
+    <br><b>Not affiliated with Y Combinator.</b> Built from public data.`;
+}
+
+/* ================= filters ================= */
+function buildFilters() {
+  document.getElementById('catChips').innerHTML = CATS.map((c, i) =>
+    `<button class="chip" data-cat="${c}" aria-pressed="true"><i class="dot" style="background:var(${SC[i]})"></i>${c}</button>`).join('');
+  document.querySelectorAll('.chip[data-cat]').forEach(b => b.onclick = () => {
+    const c = b.dataset.cat;
+    if (S.cats.has(c) && S.cats.size === CATS.length) { S.cats = new Set([c]); }      // first click isolates
+    else if (S.cats.has(c)) { S.cats.delete(c); if (!S.cats.size) S.cats = new Set(CATS); }
+    else S.cats.add(c);
+    renderAll();
+  });
+  const opts = [{ v: 0, n: 'All batches (2005→)' },
+  { v: D.byBatch.find(b => b.batch === 'Winter 2019')?.ord, n: 'Winter 2019 →' },
+  { v: D.byBatch.find(b => b.batch === 'Winter 2022')?.ord, n: 'Winter 2022 →' },
+  { v: D.byBatch.find(b => b.batch === 'Winter 2024')?.ord, n: 'Winter 2024 →' },
+  { v: D.byBatch.find(b => b.batch === 'Winter 2025')?.ord, n: 'Winter 2025 → (last 7)' }].filter(o => o.v !== undefined);
+  document.getElementById('fromBatch').innerHTML = opts.map(o => `<option value="${o.v}">${o.n}</option>`).join('');
+  document.getElementById('fromBatch').onchange = e => { S.from = +e.target.value; renderAll(); };
+}
+const fBatches = () => D.byBatch.filter(b => b.ord >= S.from);
+
+function renderAll() {
+  document.querySelectorAll('.chip[data-cat]').forEach(b => b.setAttribute('aria-pressed', S.cats.has(b.dataset.cat)));
+  const n = D.aiCompanies.filter(x => S.cats.has(x.c) && x.o >= S.from).length;
+  document.getElementById('fcount').textContent =
+    `${fmt(n)} AI companies in view` + (S.cats.size < CATS.length ? ` · ${S.cats.size} of ${CATS.length} categories` : '');
+  chartShare(); chartCount(); chartMix(); chartOutcome(); chartAIvs(); chartCurve();
+  chartTopEra(); chartQuad(); chartTeam(); chartGeo();
+  const ex = document.getElementById('c-explorer'); if (ex && ex._render) ex._render();
+}
+
+/* ================= boot ================= */
+const themeBtn = document.getElementById('theme');
+const applyTheme = t => {
+  document.documentElement.dataset.theme = t;
+  themeBtn.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+  try { localStorage.setItem('ycai-theme', t); } catch (e) { }
+  renderAll();
+};
+themeBtn.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+let t0 = 'light';
+try { t0 = localStorage.getItem('ycai-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) { }
+
+header(); buildFilters(); panelBench(); panelAccel(); panelTakeaways(); panelExplorer();
+applyTheme(t0);
+addEventListener('resize', () => { clearTimeout(window._rz); window._rz = setTimeout(renderAll, 160); });
+</script>
+</body>
+</html>
