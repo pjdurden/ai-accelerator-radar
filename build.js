@@ -1,6 +1,17 @@
 // Build the AI-accelerator dashboard dataset from the yc-oss/api dump.
+// Usage: node build.js <all.json> <meta.json> [output dir, default: this folder]
 const fs = require('fs');
-const ALL = require('/tmp/yc_all.json');
+const path = require('path');
+
+const [allPath, metaPath, outDir = __dirname] = process.argv.slice(2);
+if (!allPath || !metaPath) {
+  console.error('usage: node build.js <all.json> <meta.json> [output dir]');
+  process.exit(2);
+}
+const ALL = JSON.parse(fs.readFileSync(allPath, 'utf8'));
+if (!Array.isArray(ALL) || !ALL.length) throw new Error(`${allPath}: expected a non-empty list of companies`);
+// The dump's own timestamp, so every date below follows the download.
+const SNAPSHOT = new Date(JSON.parse(fs.readFileSync(metaPath, 'utf8')).last_updated).toISOString().slice(0, 10);
 
 // ---------- batch ordering ----------
 const SEASON = { Winter: 0, Spring: 1, Summer: 2, Fall: 3 };
@@ -67,7 +78,8 @@ function classify(c) {
 }
 
 // ---------- build the AI universe ----------
-const NOW_ORD = batchKey('Summer 2026').ord;
+const [snapYear, snapMonth] = SNAPSHOT.split('-').map(Number);
+const NOW_ORD = snapYear * 4 + Math.floor((snapMonth - 1) / 3); // same scale as batchKey().ord
 const rows = [];
 for (const c of ALL) {
   const k = batchKey(c.batch);
@@ -222,7 +234,7 @@ AI.filter(r => r.bord >= RECENT_MIN).forEach(r => {
 
 const out = {
   generated: new Date().toISOString().slice(0, 10),
-  source: { name: 'yc-oss/api', url: 'https://github.com/yc-oss/api', lastUpdated: '2026-08-12', totalCompanies: ALL.length },
+  source: { name: 'yc-oss/api', url: 'https://github.com/yc-oss/api', lastUpdated: SNAPSHOT, totalCompanies: ALL.length },
   cats: CATS,
   byBatch, outcomesByCat, outcomeAIvsNot, curveAI, curveNonAI, quadrant, teamByCat,
   mixNow, mixThen, notable, geo, topEra,
@@ -236,7 +248,11 @@ const out = {
   aiCompanies: AI.map(r => ({ n: r.name, b: r.blabel, o: r.bord, c: r.cat, s: r.status, g: r.stage, t: r.team, u: r.url, d: r.one.slice(0, 120) })),
 };
 
-fs.writeFileSync('/tmp/ycai/data.json', JSON.stringify(out));
+const json = JSON.stringify(out);
+const template = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8');
+fs.writeFileSync(path.join(outDir, 'data.json'), json);
+// Function replacement: company text may hold "$&", which a plain string would expand.
+fs.writeFileSync(path.join(outDir, 'index.html'), template.replace('__DATA__', () => json.replace(/</g, '\\u003c')));
 console.log('AI (tagged):', AI_STRICT.length, ' AI (tag or mention):', AI.length, ' of', rows.length);
 console.log('\nlatest batches:'); byBatch.slice(-8).forEach(b => console.log(b.label, 'n=' + b.total, 'aiTag=' + b.aiTagged, b.shareTagged + '%', 'aiAny=' + b.shareAny + '%'));
 console.log('\nmix now (W25+):', mixNow);

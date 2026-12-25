@@ -47,10 +47,15 @@ least 2½ years. Categories with fewer than 30 seasoned companies are drawn fade
 ## Rebuilding
 
 ```sh
-curl -sL https://yc-oss.github.io/api/companies/all.json -o /tmp/yc_all.json
-node build.js                       # → data.json
-node -e "const f=require('fs');f.writeFileSync('index.html',f.readFileSync('template.html','utf8').replace('__DATA__',f.readFileSync('data.json','utf8').replace(/</g,'\\\\u003c')))"
+mkdir -p /tmp/yc
+curl -fsSL https://yc-oss.github.io/api/companies/all.json -o /tmp/yc/all.json
+curl -fsSL https://yc-oss.github.io/api/meta.json -o /tmp/yc/meta.json
+node build.js /tmp/yc/all.json /tmp/yc/meta.json   # → data.json and index.html
+node --test test/*.test.js
 ```
+
+`meta.json` supplies the snapshot date. `.github/workflows/refresh.yml` does the same on the
+2nd of each month and pushes the result to a `refresh/...` branch for review.
 
 `index.html` is fully self-contained — the dataset is inlined, there is no build step,
 no dependencies and no network calls at runtime. Open the file directly if you prefer.

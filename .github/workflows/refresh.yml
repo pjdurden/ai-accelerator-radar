@@ -1,0 +1,45 @@
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "17 5 2 * *" # monthly, on the 2nd
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download the YC dataset
+        run: |
+          mkdir -p "$RUNNER_TEMP/yc"
+          for f in companies/all.json meta.json; do
+            curl -fsSL --retry 3 "https://yc-oss.github.io/api/$f" -o "$RUNNER_TEMP/yc/$(basename "$f")"
+          done
+
+      - run: node --test test/*.test.js
+      - run: node build.js "$RUNNER_TEMP/yc/all.json" "$RUNNER_TEMP/yc/meta.json"
+
+      # Pushes a branch for review; main, and so the live page, changes only when someone merges it.
+      - name: Push a branch for review
+        run: |
+          snapshot=$(node -p "require('./data.json').source.lastUpdated")
+          branch="refresh/$snapshot-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "Refresh data: yc-oss/api snapshot $snapshot" data.json index.html
+          git push origin "$branch"
+          {
+            echo "Snapshot $snapshot is ready: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$branch"
+            echo
+            echo "Some sentences in template.html state findings as fixed text (for example, zero top"
+            echo "companies from 2022-2026). Check those against the new numbers before merging."
+          } >> "$GITHUB_STEP_SUMMARY"
